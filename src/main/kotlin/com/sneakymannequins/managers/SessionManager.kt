@@ -9,6 +9,7 @@ import com.sneakymannequins.model.LayerSessionData
 import com.sneakymannequins.model.Mannequin
 import com.sneakymannequins.model.SessionData
 import com.sneakymannequins.model.SkinSelection
+import com.sneakymannequins.util.ImageDownload
 import com.sneakymannequins.util.SkinUv
 import com.sneakymouse.sneakyholos.util.TextUtility
 import java.awt.Color
@@ -682,7 +683,8 @@ class SessionManager(
                     }
 
             // Mannequin apply: persist the merged layers under one UID — reuse the session from
-            // save/load when present so apply does not mint a second file/UID.
+            // save/load when present so apply does not mint a second file/UID. A base filled from this
+            // player's own skin gets its own UID: the saved session is shared with other players.
             if (!createNewUid) {
                 val stableUid =
                         mannequinSession.uid.takeIf {
@@ -828,10 +830,10 @@ class SessionManager(
         return SkinSelection(selections)
     }
 
-    fun downloadSkin(url: URL): CompletableFuture<BufferedImage> {
+    fun downloadSkin(url: URL, publicOnly: Boolean = false): CompletableFuture<BufferedImage> {
         return CompletableFuture.supplyAsync {
             try {
-                ImageIO.read(url)
+                ImageDownload.read(url, publicOnly)
             } catch (e: Exception) {
                 throw RuntimeException("Failed to download skin: ${e.message}", e)
             }

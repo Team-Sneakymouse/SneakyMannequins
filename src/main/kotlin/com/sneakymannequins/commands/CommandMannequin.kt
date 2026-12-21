@@ -2036,7 +2036,7 @@ class CommandMannequin(
                 TextUtility.convertToComponent("&eUploading part to layer '$layerId'...")
         )
         layerManager
-                .uploadPart(player, layerId, url, name, sessionManager)
+                .uploadPart(player, layerId, url, name, sessionManager, publicOnly = true)
                 .thenAccept { msg: String ->
                     player.sendMessage(TextUtility.convertToComponent("&a$msg"))
                 }
