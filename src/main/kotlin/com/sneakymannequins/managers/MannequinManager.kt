@@ -2693,6 +2693,12 @@ class MannequinManager(
 
         var savedInternally = false
         if (sessionOverride == null) {
+    /** True when [result] was made for another character than the one [player] is on now. */
+    private fun switchedCharacter(player: Player, result: FinalizedResult): Boolean =
+            characterManagerBridge.active &&
+                    characterManagerBridge.currentCharacter(player)?.characterUuid !=
+                            result.characterUuid
+
             val currentFingerprint = sessionManager.fingerprint(mannequin)
             if (lastSavedFingerprint[mannequin.id] != currentFingerprint) {
                 val saved = saveMannequinState(mannequin, requester)
@@ -2726,7 +2732,15 @@ class MannequinManager(
                     plugin.server.scheduler.runTask(
                             plugin,
                             Runnable {
-                                sessionManager.load(result.uid)?.let { appliedSession ->
+                                // The player's own body went into a separate session: the
+                                // mannequin still shows the one that was saved from it.
+                                val ownSession = actualSessionOverride?.uid
+                                val showsOwnSession =
+                                        sessionOverride == null &&
+                                                ownSession != null &&
+                                                SessionManager.isWellFormedSessionUid(ownSession) &&
+                                                ownSession != result.uid
+                                if (!showsOwnSession) sessionManager.load(result.uid)?.let { appliedSession ->
                                     mannequin.savedUid = result.uid
                                     lastSavedFingerprint[mannequin.id] =
                                             sessionManager.fingerprint(appliedSession)
@@ -2753,6 +2767,7 @@ class MannequinManager(
                                         )
                                         return@Runnable
                                     }
+                                if (switchedCharacter(contextPlayer, result)) return@Runnable
                                 }
 
                                 runCatching {
@@ -2855,6 +2870,7 @@ class MannequinManager(
                                         )
                                         return@Runnable
                                     }
+                                if (switchedCharacter(contextPlayer, result)) return@Runnable
                                 }
 
                                 runCatching {

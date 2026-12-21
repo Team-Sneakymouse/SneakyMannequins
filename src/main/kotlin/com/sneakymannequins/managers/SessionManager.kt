@@ -27,7 +27,13 @@ import javax.imageio.ImageIO
 import org.bukkit.entity.Player
 import org.bukkit.profile.PlayerTextures.SkinModel
 
-data class FinalizedResult(val file: File, val slim: Boolean, val uid: String)
+/** [characterUuid] is the character the player was on when the skin was started, null for none. */
+data class FinalizedResult(
+        val file: File,
+        val slim: Boolean,
+        val uid: String,
+        val characterUuid: String? = null
+)
 data class HistoryResult(val session: SessionData, val timestamp: Instant, val characterName: String)
 
 class SessionManager(
@@ -678,7 +684,10 @@ class SessionManager(
             // Mannequin apply: persist the merged layers under one UID — reuse the session from
             // save/load when present so apply does not mint a second file/UID.
             if (!createNewUid) {
-                val stableUid = mannequinSession.uid.takeIf { isWellFormedSessionUid(it) }
+                val stableUid =
+                        mannequinSession.uid.takeIf {
+                            isWellFormedSessionUid(it) && !usedPersistedSkinCompose
+                        }
                 merged =
                         if (stableUid != null) {
                             merged.copy(
@@ -742,7 +751,7 @@ class SessionManager(
             encodeUidToImage(finalImage, merged.uid)
             val f = File(targetDir, "finalized_${merged.uid}.png")
             ImageIO.write(finalImage, "PNG", f)
-            FinalizedResult(f, slim, merged.uid)
+            FinalizedResult(f, slim, merged.uid, charUuid)
         }
     }
 
@@ -928,7 +937,8 @@ class SessionManager(
         layers: Map<String, LayerSessionData>
     ): String? {
         val fp = computeFingerprint(slimModel, layers)
-        return fingerprints[fp]
+        // A session can be rewritten under the same UID, so its old fingerprint may no longer fit.
+        return fingerprints[fp]?.takeIf { uid -> sessions[uid]?.let(::computeFingerprint) == fp }
     }
 
     private fun computeFingerprint(data: SessionData): String =
