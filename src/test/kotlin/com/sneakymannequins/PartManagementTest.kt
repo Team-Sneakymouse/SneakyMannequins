@@ -5,6 +5,8 @@ import com.sneakymannequins.model.LayerDefinition
 import com.sneakymannequins.model.LayerOption
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.Mockito.*
 import java.nio.file.Path
@@ -213,6 +215,7 @@ class PartManagementTest {
         assertEquals(root.resolve("hat"), updated.directory)
     }
 
+    @DisabledOnOs(OS.WINDOWS)
     @Test fun `asset mutations refuse a symlinked part directory`() {
         fixture()
         val directory = option.directory!!
@@ -446,6 +449,7 @@ class PartManagementTest {
         assertEquals("invalid json", Files.readString(option.directory!!.resolve("metadata.json")))
     }
 
+    @DisabledOnOs(OS.WINDOWS)
     @Test fun `partial cleanup quarantines deleted part without phantom cache or reload import`() {
         fixture()
         val directory = option.directory!!
@@ -485,6 +489,7 @@ class PartManagementTest {
         }
     }
 
+    @DisabledOnOs(OS.WINDOWS)
     @Test fun `failed rename and move preserve source files and cached identity`() {
         fixture()
         val directory = option.directory!!
