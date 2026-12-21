@@ -166,4 +166,41 @@ class SkinApplyTest {
         finishOnMainThread()
         assertEquals(listOf("second"), bridge.updated)
     }
+
+    @Test fun `saving during the highlight saves the real colours`() {
+        val ann = player(Color.RED)
+        val real = mannequin.selection.selections["hat"]!!
+        mannequin.selection = SkinSelection(mapOf("hat" to real.copy(channelColors = mapOf(1 to Color.WHITE))))
+        val key = mannequin.id to "hat"
+        map<Pair<UUID, String>, Int>("activeFlashRestoreTask")[key] = 5
+        map<Pair<UUID, String>, LayerSelection?>("activeFlashRestoreSelection")[key] = real
+        val saved = mannequins.saveMannequinState(mannequin, ann)
+        assertEquals(mapOf("1" to "#0000FF"), saved.layers["hat"]!!.channelColors)
+        verify(server.scheduler).cancelTask(5)
+    }
+
+    @Test fun `saving during the highlight of an untouched layer leaves it out`() {
+        val ann = player(Color.RED)
+        val key = mannequin.id to "hat"
+        map<Pair<UUID, String>, Int>("activeFlashRestoreTask")[key] = 5
+        map<Pair<UUID, String>, LayerSelection?>("activeFlashRestoreSelection")[key] = null
+        assertEquals(emptyMap(), mannequins.saveMannequinState(mannequin, ann).layers)
+    }
+
+    @Test fun `load mode only takes the chat of the player who pressed Load`() {
+        val ann = player(Color.RED)
+        val bob = player(Color.GREEN)
+        val hud = mock(HoloHUD::class.java)
+        `when`(hud.mannequinId).thenReturn(mannequin.id)
+        `when`(holos.getHud(ann.uniqueId)).thenReturn(hud)
+        `when`(holos.getHud(bob.uniqueId)).thenReturn(hud)
+        val stateType = Class.forName("com.sneakymannequins.managers.ControlState")
+        val state = stateType.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+        map<UUID, Any>("controlState")[mannequin.id] = state
+        MannequinManager::class.java.declaredMethods.single { it.name == "executeConfigAction" }
+            .apply { isAccessible = true }.invoke(mannequins, "load", mannequin.id, ann, state)
+        assertTrue(mannequins.isPlayerInLoadMode(ann.uniqueId))
+        assertFalse(mannequins.isPlayerInLoadMode(bob.uniqueId))
+        assertFalse(mannequins.handleLoadChat(bob, "hello there"))
+    }
 }
