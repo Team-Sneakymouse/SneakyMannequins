@@ -45,7 +45,7 @@ class ImageFilesTest {
         serve("/skin.png", png(64))
         serve("/huge.png", png(4000, 10))
         server.createContext("/moved") {
-            it.responseHeaders.add("Location", "/skin.png")
+            it.responseHeaders.add("Location", "/skin.png?name=my skin")
             it.sendResponseHeaders(302, -1)
             it.close()
         }

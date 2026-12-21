@@ -36,7 +36,7 @@ object ImageDownload {
                 if (connection.responseCode !in 300..399 || location == null) {
                     return connection.inputStream.use(::readLimited)
                 }
-                val next = url.toURI().resolve(location).toURL()
+                val next = URL(url, location) // Tolerates spaces, as the built-in redirects do.
                 if (!isWeb(next)) throw IOException("Unsupported redirect")
                 url = next
             } finally {
