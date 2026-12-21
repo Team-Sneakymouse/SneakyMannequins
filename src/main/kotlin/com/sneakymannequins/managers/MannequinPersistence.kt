@@ -6,6 +6,7 @@ import java.io.File
 import java.util.UUID
 import org.bukkit.Bukkit
 import org.bukkit.Location
+import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 
 class MannequinPersistence(private val plugin: SneakyMannequins) {
@@ -20,6 +21,8 @@ class MannequinPersistence(private val plugin: SneakyMannequins) {
 
     private val file: File = File(plugin.dataFolder, "mannequins.yml")
     private val config = YamlConfiguration()
+    /** Entries that could not be placed, such as those of a missing world; written back unchanged. */
+    private val unplaced = mutableMapOf<String, Map<String, Any?>>()
 
     fun load(): List<MannequinData> {
         if (!file.exists()) {
@@ -29,6 +32,7 @@ class MannequinPersistence(private val plugin: SneakyMannequins) {
         config.load(file)
         val mannequins = mutableListOf<MannequinData>()
 
+        unplaced.clear()
         val manSection = config.getConfigurationSection("mannequins")
         manSection?.getKeys(false)?.forEach { key ->
             runCatching {
@@ -47,6 +51,14 @@ class MannequinPersistence(private val plugin: SneakyMannequins) {
                             MannequinData(id, Location(world, x, y, z, yaw, 0f), slim, savedUid, styleId)
                 }
             }
+            if (mannequins.none { it.id.toString() == key }) {
+                manSection.getConfigurationSection(key)?.let { unplaced[key] = it.getValues(true) }
+            }
+        }
+        if (unplaced.isNotEmpty()) {
+            plugin.logger.warning(
+                    "Kept ${unplaced.size} mannequin(s) that could not be placed (is their world loaded?)."
+            )
         }
 
         // Clean up legacy "controls" section if present
@@ -60,6 +72,10 @@ class MannequinPersistence(private val plugin: SneakyMannequins) {
 
     fun save(mannequins: Collection<Mannequin>) {
         config.set("mannequins", null)
+        unplaced.forEach { (key, values) ->
+            val section = config.createSection("mannequins.$key")
+            values.filterValues { it !is ConfigurationSection }.forEach { (k, v) -> section.set(k, v) }
+        }
         mannequins.forEach { man ->
             val path = "mannequins.${man.id}"
             config.set("$path.world", man.location.world?.name)
