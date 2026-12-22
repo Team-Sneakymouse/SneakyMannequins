@@ -61,7 +61,9 @@ private data class ControlState(
          * colour, no texture), 0+ = index into the resolved texture list.
          */
         val textureIndex: MutableMap<String, Int> = mutableMapOf(),
-        var mode: ControlMode = ControlMode.NONE
+        var mode: ControlMode = ControlMode.NONE,
+        /** Who pressed Load; only their chat is read while [mode] is [ControlMode.LOAD]. */
+        var loadViewer: UUID? = null
 )
 
 private enum class ControlMode {
@@ -98,7 +100,8 @@ class MannequinManager(
         if (taskId != null) {
             plugin.server.scheduler.cancelTask(taskId)
         }
-        val restoreSel = activeFlashRestoreSelection.remove(key) ?: return
+        if (key !in activeFlashRestoreSelection) return
+        val restoreSel = activeFlashRestoreSelection.remove(key)
         val mannequin = mannequins[mannequinId] ?: return
         // Restore exactly what was there, or remove selection entry if it didn't exist.
         mannequin.selection =
@@ -618,7 +621,7 @@ class MannequinManager(
         val hud = holoController.getHud(player.uniqueId) ?: return false
         val manId = hud.mannequinId
         val state = controlState[manId] ?: return false
-        if (state.mode != ControlMode.LOAD) return false
+        if (state.mode != ControlMode.LOAD || state.loadViewer != player.uniqueId) return false
 
         val mannequin = mannequins[manId] ?: return false
         val session = sessionManager.load(message.trim())
@@ -1118,8 +1121,21 @@ class MannequinManager(
                 .toMutableList()
     }
 
+    /** Load mode ends with the menu of the player who started it; [opener] opens a fresh one. */
+    private fun endAbandonedLoad(mannequinId: UUID, state: ControlState, opener: Player) {
+        if (state.mode != ControlMode.LOAD) return
+        val loader = state.loadViewer
+        if (loader == null ||
+                        loader == opener.uniqueId ||
+                        holoController.getHud(loader)?.mannequinId != mannequinId
+        ) {
+            state.mode = ControlMode.NONE
+        }
+    }
+
     private fun spawnPlayerHud(player: Player, mannequin: Mannequin) {
         val style = styleManager.getStyle(mannequin.styleId) ?: return 
+        controlState[mannequin.id]?.let { endAbandonedLoad(mannequin.id, it, player) }
         val buttons = buildHoloButtons(mannequin)
         val frame = style.hudFrame
         val frameEnabled = frame.enabled
@@ -2563,6 +2579,7 @@ class MannequinManager(
         val mannequin = mannequins[manId] ?: return
         when (action) {
             "save" -> {
+                cancelAllActiveFlashes(manId)
                 if (!hasUnsavedChanges(mannequin)) {
                     val uid = mannequin.savedUid!!
                     player.sendMessage(
@@ -2587,6 +2604,7 @@ class MannequinManager(
                 }
             }
             "load" -> {
+                state.loadViewer = player.uniqueId
                 state.mode = ControlMode.LOAD
                 updateStatus(manId, "Type UID in chat")
                 player.sendMessage(
@@ -2625,6 +2643,7 @@ class MannequinManager(
             return // ignore click if on cooldown
         }
         applyCooldown[player.uniqueId] = now + 5000L
+        cancelAllActiveFlashes(manId)
 
         val applyHides = plugin.config.getBoolean("rendering.apply-hides-mannequin", true)
         if (applyHides) {
@@ -2673,6 +2692,12 @@ class MannequinManager(
             refreshDynamicLabels(manId)
         }
     }
+
+    /** True when [result] was made for another character than the one [player] is on now. */
+    private fun switchedCharacter(player: Player, result: FinalizedResult): Boolean =
+            characterManagerBridge.active &&
+                    characterManagerBridge.currentCharacter(player)?.characterUuid !=
+                            result.characterUuid
 
     /**
      * Finalizes the current mannequin session and applies it to a target player.
@@ -2726,7 +2751,15 @@ class MannequinManager(
                     plugin.server.scheduler.runTask(
                             plugin,
                             Runnable {
-                                sessionManager.load(result.uid)?.let { appliedSession ->
+                                // The player's own body went into a separate session: the
+                                // mannequin still shows the one that was saved from it.
+                                val ownSession = actualSessionOverride?.uid
+                                val showsOwnSession =
+                                        sessionOverride == null &&
+                                                ownSession != null &&
+                                                SessionManager.isWellFormedSessionUid(ownSession) &&
+                                                ownSession != result.uid
+                                if (!showsOwnSession) sessionManager.load(result.uid)?.let { appliedSession ->
                                     mannequin.savedUid = result.uid
                                     lastSavedFingerprint[mannequin.id] =
                                             sessionManager.fingerprint(appliedSession)
@@ -2734,6 +2767,7 @@ class MannequinManager(
                                 }
 
                                 if (!contextPlayer.isOnline) return@Runnable
+                                if (switchedCharacter(contextPlayer, result)) return@Runnable
 
                                 if (characterManagerBridge.active) {
                                     val charContext =
@@ -2836,6 +2870,7 @@ class MannequinManager(
                             plugin,
                             Runnable {
                                 if (!contextPlayer.isOnline) return@Runnable
+                                if (switchedCharacter(contextPlayer, result)) return@Runnable
 
                                 if (characterManagerBridge.active) {
                                     val charContext =
@@ -2916,6 +2951,7 @@ class MannequinManager(
     }
 
     fun saveMannequinState(mannequin: Mannequin, player: Player): SessionData {
+        cancelAllActiveFlashes(mannequin.id)
         val charContext = characterManagerBridge.currentCharacter(player)
         val session =
                 sessionManager.save(
@@ -3024,7 +3060,7 @@ class MannequinManager(
     fun isPlayerInLoadMode(viewerId: UUID): Boolean {
         val hud = holoController.getHud(viewerId) ?: return false
         val state = controlState[hud.mannequinId] ?: return false
-        return state.mode == ControlMode.LOAD
+        return state.mode == ControlMode.LOAD && state.loadViewer == viewerId
     }
 
     private fun meetsInteractionTolerances(player: Player, mannequin: Mannequin): Boolean {

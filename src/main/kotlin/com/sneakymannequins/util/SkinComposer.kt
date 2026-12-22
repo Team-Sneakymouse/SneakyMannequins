@@ -130,12 +130,7 @@ object SkinComposer {
                 val maskImages =
                         maskMap
                                 .mapNotNull { (idx, path) ->
-                                    try {
-                                        val img = javax.imageio.ImageIO.read(path.toFile())
-                                        if (img != null) idx to img else null
-                                    } catch (_: Exception) {
-                                        null
-                                    }
+                                    MaskImageCache.get(path)?.let { idx to it }
                                 }
                                 .toMap()
 

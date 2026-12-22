@@ -1683,12 +1683,18 @@ class CommandMannequin(
         player.sendMessage(
                 TextUtility.convertToComponent("&eReading your saved session from your skin...")
         )
+        val characters = plugin.characterManagerBridge
+        val characterUuid = characters.currentCharacter(player)?.characterUuid
         sessionManager.skinTextureSessionCache
                 .getOrStartDecode(skinUrl)
                 .thenAccept { decoded ->
                     plugin.server.scheduler.runTask(
                             plugin,
                             Runnable {
+                                // The skin that was read belongs to the character they were on.
+                                if (characters.currentCharacter(player)?.characterUuid != characterUuid) {
+                                    return@Runnable
+                                }
                                 val uid = decoded.uid
                                 if (uid == null) {
                                     player.sendMessage(
@@ -2030,7 +2036,7 @@ class CommandMannequin(
                 TextUtility.convertToComponent("&eUploading part to layer '$layerId'...")
         )
         layerManager
-                .uploadPart(player, layerId, url, name, sessionManager)
+                .uploadPart(player, layerId, url, name, sessionManager, publicOnly = true)
                 .thenAccept { msg: String ->
                     player.sendMessage(TextUtility.convertToComponent("&a$msg"))
                 }

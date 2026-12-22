@@ -869,7 +869,8 @@ class LayerManager(
             url: URL,
             name: String? = null,
             sessionManager: SessionManager,
-            uncraig: Boolean = false
+            uncraig: Boolean = false,
+            publicOnly: Boolean = false
     ): CompletableFuture<String> {
         val entry =
                 loadedLayers[layerId]
@@ -880,7 +881,7 @@ class LayerManager(
         val partId = name?.let { slugify(it) } ?: "upload_${System.currentTimeMillis()}"
         val targetDir = def.directory.resolve("uploads").resolve(player.uniqueId.toString())
 
-        return sessionManager.downloadSkin(url).thenApplyAsync { rawImage ->
+        return sessionManager.downloadSkin(url, publicOnly).thenApplyAsync { rawImage ->
             var image = rawImage
             if (uncraig) {
                 image = com.sneakymannequins.util.SkinTransform.uncraig(image)

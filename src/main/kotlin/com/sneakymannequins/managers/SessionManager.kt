@@ -9,6 +9,7 @@ import com.sneakymannequins.model.LayerSessionData
 import com.sneakymannequins.model.Mannequin
 import com.sneakymannequins.model.SessionData
 import com.sneakymannequins.model.SkinSelection
+import com.sneakymannequins.util.ImageDownload
 import com.sneakymannequins.util.SkinUv
 import com.sneakymouse.sneakyholos.util.TextUtility
 import java.awt.Color
@@ -27,7 +28,13 @@ import javax.imageio.ImageIO
 import org.bukkit.entity.Player
 import org.bukkit.profile.PlayerTextures.SkinModel
 
-data class FinalizedResult(val file: File, val slim: Boolean, val uid: String)
+/** [characterUuid] is the character the player was on when the skin was started, null for none. */
+data class FinalizedResult(
+        val file: File,
+        val slim: Boolean,
+        val uid: String,
+        val characterUuid: String? = null
+)
 data class HistoryResult(val session: SessionData, val timestamp: Instant, val characterName: String)
 
 class SessionManager(
@@ -676,9 +683,13 @@ class SessionManager(
                     }
 
             // Mannequin apply: persist the merged layers under one UID — reuse the session from
-            // save/load when present so apply does not mint a second file/UID.
+            // save/load when present so apply does not mint a second file/UID. A base filled from this
+            // player's own skin gets its own UID: the saved session is shared with other players.
             if (!createNewUid) {
-                val stableUid = mannequinSession.uid.takeIf { isWellFormedSessionUid(it) }
+                val stableUid =
+                        mannequinSession.uid.takeIf {
+                            isWellFormedSessionUid(it) && !usedPersistedSkinCompose
+                        }
                 merged =
                         if (stableUid != null) {
                             merged.copy(
@@ -742,7 +753,7 @@ class SessionManager(
             encodeUidToImage(finalImage, merged.uid)
             val f = File(targetDir, "finalized_${merged.uid}.png")
             ImageIO.write(finalImage, "PNG", f)
-            FinalizedResult(f, slim, merged.uid)
+            FinalizedResult(f, slim, merged.uid, charUuid)
         }
     }
 
@@ -819,10 +830,10 @@ class SessionManager(
         return SkinSelection(selections)
     }
 
-    fun downloadSkin(url: URL): CompletableFuture<BufferedImage> {
+    fun downloadSkin(url: URL, publicOnly: Boolean = false): CompletableFuture<BufferedImage> {
         return CompletableFuture.supplyAsync {
             try {
-                ImageIO.read(url)
+                ImageDownload.read(url, publicOnly)
             } catch (e: Exception) {
                 throw RuntimeException("Failed to download skin: ${e.message}", e)
             }
@@ -928,7 +939,8 @@ class SessionManager(
         layers: Map<String, LayerSessionData>
     ): String? {
         val fp = computeFingerprint(slimModel, layers)
-        return fingerprints[fp]
+        // A session can be rewritten under the same UID, so its old fingerprint may no longer fit.
+        return fingerprints[fp]?.takeIf { uid -> sessions[uid]?.let(::computeFingerprint) == fp }
     }
 
     private fun computeFingerprint(data: SessionData): String =
