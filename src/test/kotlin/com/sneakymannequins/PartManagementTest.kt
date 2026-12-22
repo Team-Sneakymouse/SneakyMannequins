@@ -23,7 +23,7 @@ class PartManagementTest {
     private fun fixture() {
         `when`(player.uniqueId).thenReturn(owner)
         `when`(plugin.logger).thenReturn(java.util.logging.Logger.getAnonymousLogger())
-        manager = LayerManager(plugin) { emptyList() }
+        manager = LayerManager(plugin)
         val dir = Files.createDirectories(root.resolve("uploads/$owner/hat"))
         Files.writeString(dir.resolve("metadata.json"), "{\"displayName\":\"Old\",\"unknown\":{\"x\":3}}")
         option = LayerOption("$owner:hat", "Old", null, null, null, null, null, null,

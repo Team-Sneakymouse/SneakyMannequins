@@ -52,16 +52,22 @@ When [PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI) is insta
 Server admins can attach console commands to mannequin events — hover, click, part-change (per-layer), and color-change. Placeholders like `{player}`, `{part}`, `{color}`, `{color_r}/{color_g}/{color_b}`, and `{x}/{y}/{z}` are substituted automatically. The defaults ship with themed sounds and coloured particle effects.
 
 ### Palettes
-The colour palettes belong to **SneakyColours** (a required plugin): it owns every palette's colours and decides who has which palette unlocked. To change a palette's colours, change it in SneakyColours. Mannequins reads them when it loads (and on `/mannequin reload`).
+Colour palettes come from two sources, merged each time the layers load (and on `/mannequin reload`):
+
+- **`layers.palettes` in `config.yml`**: the palettes Mannequins ships with, so it works on its own. Each palette is a map of colour names to hex values (`earth: {mud: "3D2B1F", ...}`); the older unnamed list format (`earth: ["3D2B1F", ...]`) still loads.
+- **SneakyColours** (an optional plugin): when it is installed and enabled, all of its palettes are added, along with its own idea of who has which palette unlocked.
+
+**When both define an id, SneakyColours wins.** Mannequins logs one warning per reload naming such ids; the `layers.palettes` copies are ignored and can be removed from `config.yml`. A server that gets all its palettes from SneakyColours can drop the whole `layers.palettes` section.
 
 Mannequins owns **which palettes each skin layer offers and in what order**, through the `palettes-first` / `palettes` / `palettes-last` lists in `layers/definitions.yml` (at default, layer and part level; the most specific level that sets a list wins). The offer is first + middle + last, each palette once, at its first offered place.
 
-- **`default`** is the layer artwork's own colours, not a SneakyColours palette.
+- **`default`** is the layer artwork's own colours, not a palette from either source.
 - **A plain id** (`- hair`) is free on that layer, even if the palette is locked elsewhere.
-- **An id with a permission** (`- {palette: brickton, permission: palette.brickton.region}`) is offered only to players who have that palette unlocked in SneakyColours (any one of its unlock permissions; a district palette takes `palette.<id>.region` or `palette.<id>`). The permission text written here isn't checked itself; it only marks the palette as locked.
-- An id SneakyColours doesn't know is skipped, with one warning per id when the definitions load.
-
-The old `layers.palettes` section in `config.yml` is no longer read. An existing config that still has it needs no edit: the section is simply unused.
+- **An id with a permission** (`- {palette: brickton, permission: palette.brickton.region}`) is locked, and what unlocks it depends on where the palette came from:
+  - a **SneakyColours** palette is offered to players who have it unlocked in SneakyColours (any one of its unlock permissions; a district palette takes `palette.<id>.region` or `palette.<id>`). The permission written in the definitions file isn't checked; it only marks the ref as locked.
+  - a **`config.yml`** palette is offered to players who have the permission written in the definitions file.
+- An id that neither source knows is skipped, with one warning per id when the definitions load.
+- With no player involved (a bootstrap or randomised look), locked refs are offered.
 
 ## Commands
 
@@ -92,7 +98,8 @@ The full config lives at `plugins/SneakyMannequins/config.yml` (auto-generated f
 - **`hud-buttons`** — per-button text (MiniMessage), translation, line-width, background colours.
 - **`hud-frame`** — optional `ItemDisplay` backdrop (item, optional `item-model` component id, display context, translation, scale). The old integer `custom-model-data` key is ignored with a warning.
 - **`layers.order`** — rendering order (bottom to top).
-- **`layers.definitions-file`** — optional path (relative to `plugins/SneakyMannequins/`) to a YAML file containing layer defaults and the `layers:` map (same schema as the old inline `layers.definitions` block: `palettes-first` / `palettes` / `palettes-last`, default `textures`, `brightness-influence`, `saturation-influence`, then `layers` with each part’s `display-name`, `directory`, flags, palette/texture lists, etc.; palette ids are SneakyColours palettes, see [Palettes](#palettes)). Default installs use `layers/definitions.yml` (shipped in the jar and copied with other `layers/` assets on first run). When this key is set, inline **`layers.definitions`** in `config.yml` is ignored. Remove `definitions-file` and keep a **`layers.definitions`** section only if you prefer everything in one file (upgrades can stay on that layout).
+- **`layers.palettes`** — colour palettes (name → hex), merged with SneakyColours' palettes when it is installed; SneakyColours wins on a shared id. See [Palettes](#palettes).
+- **`layers.definitions-file`** — optional path (relative to `plugins/SneakyMannequins/`) to a YAML file containing layer defaults and the `layers:` map (same schema as the old inline `layers.definitions` block: `palettes-first` / `palettes` / `palettes-last`, default `textures`, `brightness-influence`, `saturation-influence`, then `layers` with each part’s `display-name`, `directory`, flags, palette/texture lists, etc.; palette ids come from `layers.palettes` or SneakyColours, see [Palettes](#palettes)). Default installs use `layers/definitions.yml` (shipped in the jar and copied with other `layers/` assets on first run). When this key is set, inline **`layers.definitions`** in `config.yml` is ignored. Remove `definitions-file` and keep a **`layers.definitions`** section only if you prefer everything in one file (upgrades can stay on that layout).
 - **`outfit-item-gui`** / **`outfit-item-icons`** — layout and icon list for `/mannequin item`; **`outfit-item`** under the same root controls display name, lore, and extra PDC on minted outfit items.
 - **`placeholders`** — PlaceholderAPI skin-session placeholder (`skin-session-uid-pending` while a texture URL is first being fetched).
 
@@ -128,7 +135,7 @@ The plugin automatically generates this file during the initial scan/upload of a
 
 This module is part of the [HoloUX Workspace](../). In the workspace it uses `implementation(project(":SneakyHolos"))`; standalone builds resolve `io.github.team-sneakymouse:sneakholos` from `https://maven.sneakyrp.com/sneakymouse`. Character Manager integration uses `compileOnly` on `sneakycharactermanager-paper` from the same Maven repo.
 
-Required server plugins: SneakyUtils, SneakyItems and **SneakyColours** (palettes and unlocks, through `SneakyColoursAPI`). Optional: SneakyCharacterManager, PlaceholderAPI.
+Required server plugins: SneakyUtils and SneakyItems. Optional: SneakyColours (extra palettes and unlocks through `SneakyColoursAPI`; only `SneakyColoursProvider` touches its classes, and only while it is enabled), SneakyCharacterManager, PlaceholderAPI.
 
 - **Online Features:** See [README-Docker.md](./README-Docker.md) for webserver setup (required for MineSkin/Online skin previews).
 - **Build Library + Plugin:** `./gradlew build` (from workspace root)
@@ -165,7 +172,7 @@ SneakyMannequins (plugin submodule)
 ├── integrations/     Optional hooks (e.g. PlaceholderAPI expansion)
 ├── managers/
 │   ├── MannequinManager   Lifecycle, HoloTrigger registration, triggers
-│   ├── LayerManager        Layer/option loading, palette offers (from SneakyColours), colour masking
+│   ├── LayerManager        Layer/option loading, palette offers (config.yml and SneakyColours), colour masking
 │   └── MannequinPersistence   Save/load mannequin locations
 ├── model/            Data classes (Mannequin, SkinSelection, LayerOption, …)
 ├── render/           PixelProjector (maps 2D skin pixels → 3D world positions)

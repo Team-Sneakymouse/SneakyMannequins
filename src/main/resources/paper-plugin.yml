@@ -25,10 +25,10 @@ dependencies:
       load: BEFORE
       required: true
       join-classpath: true
-    # Colour palettes and who has which unlocked (SneakyColoursAPI).
+    # Optional palette supplier, added to layers.palettes in config.yml (SneakyColoursAPI).
     SneakyColours:
       load: BEFORE
-      required: true
+      required: false
       join-classpath: true
     SneakyCharacterManager:
       load: BEFORE

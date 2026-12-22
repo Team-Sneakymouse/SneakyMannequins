@@ -3,6 +3,8 @@ package com.sneakymannequins
 import com.sneakymannequins.commands.CommandMannequin
 import com.sneakymannequins.integrations.CharacterManagerBridge
 import com.sneakymannequins.integrations.CharacterManagerBridgeFactory
+import com.sneakymannequins.integrations.ColourProvider
+import com.sneakymannequins.integrations.SneakyColoursProvider
 import com.sneakymannequins.integrations.placeholderapi.SneakyMannequinsPlaceholderExpansion
 import com.sneakymannequins.items.OutfitItem
 import com.sneakymannequins.listeners.OutfitItemListener
@@ -82,7 +84,10 @@ class SneakyMannequins : JavaPlugin(), Listener {
         }
         saveDefaultConfig()
         handler = VolatileHandlerRegistry.resolve(this)
-        layerManager = LayerManager(this).also { it.reload() }
+        // SneakyColours' classes are only loaded while it is enabled.
+        val colours: ColourProvider? =
+                if (server.pluginManager.isPluginEnabled("SneakyColours")) SneakyColoursProvider() else null
+        layerManager = LayerManager(this, colours).also { it.reload() }
         outfitItemGuiConfig = OutfitItemGuiConfig(this).also { it.reload() }
         styleManager = StyleManager(this).also { it.loadStyles() }
         persistence = MannequinPersistence(this)
