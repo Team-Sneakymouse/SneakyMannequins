@@ -33,6 +33,7 @@ repositories {
 }
 
 val sneakyItemsVersion = "2026.11.14-ab23dacd2d06"
+val sneakyColoursVersion = "2026.12.22-f62baab718c4"
 
 dependencies {
 	val holos = findProject(":SneakyHolos")
@@ -51,10 +52,12 @@ dependencies {
 	compileOnly("me.clip:placeholderapi:2.11.6")
 	compileOnly("io.github.team-sneakymouse:sneakyutils:2026.11.10-7e1262ebd376") { isTransitive = false }
 	compileOnly("io.github.team-sneakymouse:sneakyitems:$sneakyItemsVersion") { isTransitive = false }
+	compileOnly("io.github.team-sneakymouse:sneakycolours:$sneakyColoursVersion") { isTransitive = false }
 
 	testImplementation(kotlin("test"))
 	testImplementation("io.github.team-sneakymouse:sneakyutils:2026.11.10-7e1262ebd376")
 	testImplementation("io.github.team-sneakymouse:sneakyitems:$sneakyItemsVersion")
+	testImplementation("io.github.team-sneakymouse:sneakycolours:$sneakyColoursVersion") { isTransitive = false }
 	testImplementation("org.mockito:mockito-core:5.21.0")
 	testImplementation("me.clip:placeholderapi:2.11.6")
 	testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")

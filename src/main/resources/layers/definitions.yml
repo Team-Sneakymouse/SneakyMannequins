@@ -2,6 +2,9 @@
 # Loaded when config.yml sets: layers.definitions-file: layers/definitions.yml
 #
 # Default palette assignments – applied to ALL layers unless overridden.
+# Ids are SneakyColours palettes, plus `default` (the layer artwork's own colours). A plain id is free
+# where it's listed; `{palette: <id>, permission: palette.<id>}` is locked: offered only to players
+# who have that palette unlocked in SneakyColours (the permission written here isn't checked).
 palettes-first: []
 palettes:
   - default

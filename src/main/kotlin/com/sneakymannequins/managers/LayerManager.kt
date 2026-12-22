@@ -4,8 +4,8 @@ import com.sneakymannequins.SneakyMannequins
 import com.sneakymannequins.model.ColorPalette
 import com.sneakymannequins.model.LayerDefinition
 import com.sneakymannequins.model.LayerOption
-import com.sneakymannequins.model.NamedColor
 import com.sneakymannequins.model.PaletteRef
+import com.sneakymannequins.model.PaletteResolution
 import com.sneakymannequins.model.PaletteSpec
 import com.sneakymannequins.model.TextureDefinition
 import com.sneakymannequins.model.SkinSelection
@@ -14,6 +14,8 @@ import com.sneakymannequins.model.TextureSpec
 import com.sneakymannequins.util.BlinkEyeGeometry
 import com.sneakymannequins.util.SkinComposer
 import com.sneakymannequins.util.SkinUv
+import com.sneakycolours.api.Palette
+import com.sneakycolours.api.SneakyColoursAPI
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -38,10 +40,17 @@ import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
 
-class LayerManager(private val plugin: SneakyMannequins) {
+/** [colourPalettes]: SneakyColours' palettes, read on each [reload]. */
+class LayerManager(
+        private val plugin: SneakyMannequins,
+        private val colourPalettes: () -> List<Palette> = SneakyColoursAPI::palettes
+) {
     private val loadedLayers = mutableMapOf<String, Pair<LayerDefinition, List<LayerOption>>>()
     private val layerOrder = mutableListOf<String>()
+    /** SneakyColours' palettes by id, read on [reload] (they're fixed in its jar). */
     private val palettes = mutableMapOf<String, ColorPalette>()
+    /** Unknown palette ids already warned about since the last [reload]. */
+    private val warnedUnknownPalettes = mutableSetOf<String>()
     private val textures = mutableMapOf<String, TextureDefinition>()
     private var defaultPaletteSpec = PaletteSpec.INHERIT
     private var defaultTextureSpec = TextureSpec.INHERIT
@@ -52,6 +61,7 @@ class LayerManager(private val plugin: SneakyMannequins) {
         loadedLayers.clear()
         layerOrder.clear()
         palettes.clear()
+        warnedUnknownPalettes.clear()
         textures.clear()
         defaultPaletteSpec = PaletteSpec.INHERIT
         defaultTextureSpec = TextureSpec.INHERIT
@@ -64,7 +74,7 @@ class LayerManager(private val plugin: SneakyMannequins) {
                             return
                         }
 
-        loadPalettes(root.getConfigurationSection("palettes"))
+        loadPalettes()
         loadTextures(root.getConfigurationSection("textures"))
 
         val definitions =
@@ -181,40 +191,9 @@ class LayerManager(private val plugin: SneakyMannequins) {
 
     // ── Palette loading ──────────────────────────────────────────────────
 
-    private fun loadPalettes(section: ConfigurationSection?) {
-        section ?: return
-        section.getKeys(false).forEach { paletteId ->
-            val paletteSection = section.getConfigurationSection(paletteId)
-            val namedColors =
-                    if (paletteSection != null) {
-                        paletteSection.getKeys(false).mapNotNull { name ->
-                            val hex = paletteSection.getString(name) ?: return@mapNotNull null
-                            decodeColor(hex)?.let { color -> NamedColor(name, color) }
-                                    ?: run {
-                                        plugin.logger.warning(
-                                                "Invalid color '$hex' in palette '$paletteId' entry '$name'"
-                                        )
-                                        null
-                                    }
-                        }
-                    } else {
-                        // Fallback: allow legacy list format without names
-                        section.getStringList(paletteId).mapIndexedNotNull { idx, hex ->
-                            decodeColor(hex)?.let { color -> NamedColor("color$idx", color) }
-                                    ?: run {
-                                        plugin.logger.warning(
-                                                "Invalid color '$hex' in palette '$paletteId'"
-                                        )
-                                        null
-                                    }
-                        }
-                    }
-            if (namedColors.isNotEmpty()) {
-                palettes[paletteId] = ColorPalette(paletteId, namedColors)
-            } else {
-                plugin.logger.warning("Palette '$paletteId' has no valid colors; skipping.")
-            }
-        }
+    /** Colours come from SneakyColours; `layers.palettes` in config.yml is no longer read. */
+    private fun loadPalettes() {
+        colourPalettes().forEach { palettes[it.id] = ColorPalette.fromSneakyColours(it) }
     }
 
     // ── Texture loading ──────────────────────────────────────────────────
@@ -303,14 +282,6 @@ class LayerManager(private val plugin: SneakyMannequins) {
             }
         }
         return active
-    }
-
-    private fun decodeColor(hex: String): Color? {
-        return try {
-            Color.decode("#${hex.trim('#')}")
-        } catch (_: Exception) {
-            null
-        }
     }
 
     // ── Option loading ───────────────────────────────────────────────────
@@ -3472,11 +3443,18 @@ class LayerManager(private val plugin: SneakyMannequins) {
             if (!section.contains(key)) return null
             return parsePaletteRefList(section, key)
         }
-        return PaletteSpec(
-                first = readRefs("${prefix}palettes-first"),
-                palettes = readRefs("${prefix}palettes"),
-                last = readRefs("${prefix}palettes-last")
-        )
+        val spec =
+                PaletteSpec(
+                        first = readRefs("${prefix}palettes-first"),
+                        palettes = readRefs("${prefix}palettes"),
+                        last = readRefs("${prefix}palettes-last")
+                )
+        PaletteResolution.unknownIds(spec, palettes::containsKey)
+                .filter { warnedUnknownPalettes.add(it) }
+                .forEach {
+                    plugin.logger.warning("Palette '$it' isn't a SneakyColours palette; skipping it.")
+                }
+        return spec
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -3537,23 +3515,14 @@ class LayerManager(private val plugin: SneakyMannequins) {
             option: LayerOption,
             player: Player?
     ): List<String> {
-        val def = defaultPaletteSpec
-        val lay = layerDef.paletteSpec
-        val opt = option.paletteSpec
-
-        val first = opt.first ?: lay.first ?: def.first ?: emptyList()
-        val middle = opt.palettes ?: lay.palettes ?: def.palettes ?: emptyList()
-        val last = opt.last ?: lay.last ?: def.last ?: emptyList()
-
-        val seen = mutableSetOf<String>()
-        return (first + middle + last)
-                .filter { ref ->
-                    val allowed =
-                            ref.permission == null ||
-                                    (player?.hasPermission(ref.permission) ?: true)
-                    allowed && seen.add(ref.id)
-                }
-                .map { it.id }
+        val hasUnlocked = player?.let { p -> { id: String -> SneakyColoursAPI.hasUnlocked(p, id) } }
+        return PaletteResolution.resolve(
+                defaultPaletteSpec,
+                layerDef.paletteSpec,
+                option.paletteSpec,
+                palettes::containsKey,
+                hasUnlocked
+        )
     }
 
     // ── Texture resolution ──────────────────────────────────────────────

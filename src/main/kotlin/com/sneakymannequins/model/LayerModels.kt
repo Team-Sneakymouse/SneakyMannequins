@@ -7,8 +7,9 @@ import java.nio.file.Path
 // ── Palette references ──────────────────────────────────────────────────────────
 
 /**
- * Reference to a colour palette with an optional permission node. When [permission] is non-null the
- * palette is only offered to players who have that permission.
+ * Reference to a SneakyColours palette (or `default`) with an optional permission node. Without a
+ * [permission] the palette is free where it's listed. With one, it is offered to players who have the
+ * palette unlocked in SneakyColours; the permission text itself isn't checked (see [PaletteResolution]).
  */
 data class PaletteRef(val id: String, val permission: String? = null)
 

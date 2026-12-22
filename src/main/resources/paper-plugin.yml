@@ -25,6 +25,11 @@ dependencies:
       load: BEFORE
       required: true
       join-classpath: true
+    # Colour palettes and who has which unlocked (SneakyColoursAPI).
+    SneakyColours:
+      load: BEFORE
+      required: true
+      join-classpath: true
     SneakyCharacterManager:
       load: BEFORE
       required: false
