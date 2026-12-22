@@ -118,7 +118,7 @@ The plugin automatically generates this file during the initial scan/upload of a
 
 ## Development
 
-This module is part of the [HoloUX Workspace](../). In the workspace it uses `implementation(project(":SneakyHolos"))`; standalone builds resolve `io.github.team-sneakymouse:sneakholos` from `https://maven.sneakyrp.com/releases`. Character Manager integration uses `compileOnly` on `sneakycharactermanager-paper` from the same Maven repo.
+This module is part of the [HoloUX Workspace](../). In the workspace it uses `implementation(project(":SneakyHolos"))`; standalone builds resolve `io.github.team-sneakymouse:sneakholos` from `https://maven.sneakyrp.com/sneakymouse`. Character Manager integration uses `compileOnly` on `sneakycharactermanager-paper` from the same Maven repo.
 
 - **Online Features:** See [README-Docker.md](./README-Docker.md) for webserver setup (required for MineSkin/Online skin previews).
 - **Build Library + Plugin:** `./gradlew build` (from workspace root)
@@ -130,7 +130,7 @@ Versions use `yyyy.MM.dd-<12-character Git hash>` (UTC commit date). The deploya
 
 ## Maven publication
 
-Publishes `io.github.team-sneakymouse:sneakymannequins` (the deployable plugin JAR) to `https://maven.sneakyrp.com/releases`.
+Publishes `io.github.team-sneakymouse:sneakymannequins` (the deployable plugin JAR) to `https://maven.sneakyrp.com/sneakymouse`.
 
 In `~/.gradle/gradle.properties` (or via `ORG_GRADLE_PROJECT_*` env vars):
 

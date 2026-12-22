@@ -29,7 +29,7 @@ repositories {
 	mavenCentral()
 	maven("https://repo.papermc.io/repository/maven-public/")
 	maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
-	maven("https://maven.sneakyrp.com/releases")
+	maven("https://maven.sneakyrp.com/sneakymouse")
 }
 
 val sneakyItemsVersion = "2026.11.14-ab23dacd2d06"
@@ -111,7 +111,7 @@ if (project == rootProject) {
 		repositories {
 			maven {
 				name = "sneakyrp"
-				url = uri("https://maven.sneakyrp.com/releases")
+				url = uri("https://maven.sneakyrp.com/sneakymouse")
 				credentials(PasswordCredentials::class)
 				authentication {
 					create<org.gradle.authentication.http.BasicAuthentication>("basic")
