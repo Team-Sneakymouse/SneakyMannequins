@@ -25,7 +25,7 @@ import org.bukkit.entity.Player
 import org.joml.Quaternionf
 import org.joml.Vector3f
 
-class VolatileHandler262(private val plugin: SneakyMannequins) : VolatileHandler {
+open class VolatileHandler262(private val plugin: SneakyMannequins) : VolatileHandler {
 
     override val targetMinecraftVersion: String = "26.2"
     private val entityIdCounter = AtomicInteger(1_000_000)
